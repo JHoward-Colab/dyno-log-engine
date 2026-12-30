@@ -716,6 +716,7 @@ function retroactiveLogRecalculate() {
   }
 
   // STEP 3: Quality Diagnostics (with Prototype Router & Historical Ratchet)
+  var LEGACY_CUTOFF_DATE = new Date("2026-11-20T00:00:00");
   var qualityOutputSubMatrix = [];
   for (var r = 1; r < logData.length; r++) {
     var pName = String(logData[r][hMap.programName] || "").trim();
@@ -732,7 +733,12 @@ function retroactiveLogRecalculate() {
 
     var prevT1 = String(logData[r][hMap.test1Status] || "").trim().toUpperCase();
     var prevOverall = String(logData[r][hMap.overallStatus] || "").trim().toUpperCase();
-    var wasCertifiedPass = prevOverall.includes("PASS") || prevT1.includes("PASS");
+
+    // FIX: Restrict Historical Integrity Ratchet strictly to pre-rollout timestamps
+    var rowTimestamp = logData[r][hMap.timestamp];
+    var isPreRolloutRow = (rowTimestamp instanceof Date) && (rowTimestamp < LEGACY_CUTOFF_DATE);
+    var wasCertifiedPass = isPreRolloutRow && (prevOverall.includes("PASS") || prevT1.includes("PASS"));
+
     var hasExplicitAction = evalLower.includes("teardown") || evalLower.includes("retest") || evalLower.includes("issue found");
     
     var isProtoRow = evalLower.includes("prototype") || evalLower.includes("not evaluated") || evalLower.includes("dev") || serial.toLowerCase().includes("proto") || serial.toLowerCase().includes("dev");
