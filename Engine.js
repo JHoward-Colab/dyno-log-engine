@@ -476,7 +476,8 @@ function retroactiveLogRecalculate() {
       var targetKey = dk || pn || regValues[k][regCols.BASE_MODEL - 1];
       var cleanTargetKey = cleanStr(targetKey);
 
-      if (bm) modelToDynamicKey[bm] = targetKey;
+      // FIX: Only set BASE_MODEL fallback if not already mapped (prevents _V2 overwriting _V1)
+      if (bm && !modelToDynamicKey[bm]) modelToDynamicKey[bm] = targetKey;
       if (pnClean) modelToDynamicKey[pnClean] = targetKey;
 
       if (cleanTargetKey && !existingMatrixKeys[cleanTargetKey]) {
@@ -502,7 +503,8 @@ function retroactiveLogRecalculate() {
     for (var r = 1; r < logData.length; r++) {
       var logProg = String(logData[r][hMap.programName] || "").trim();
       var logBaseModel = String(logData[r][hMap.baseModel] || "").trim();
-      var cResolvedKey = cleanStr(modelToDynamicKey[cleanStr(logBaseModel)] || modelToDynamicKey[cleanStr(logProg)] || logProg);
+      // FIX: Prioritize exact PROGRAM_NAME (logProg) before falling back to BASE_MODEL
+      var cResolvedKey = cleanStr(modelToDynamicKey[cleanStr(logProg)] || modelToDynamicKey[cleanStr(logBaseModel)] || logProg);
 
       if (cResolvedKey === cMatrixKey || cleanStr(logProg) === cMatrixKey || cleanStr(logBaseModel) === cMatrixKey) {
         logData[r]._rowIdx = r + 1;
@@ -620,9 +622,12 @@ function retroactiveLogRecalculate() {
       }
     }
 
-    if (sl1Vals.length > 0) setRefVal(mx, 'slope1Min', parseFloat(Math.min.apply(null, sl1Vals).toFixed(1)));
-    if (la1Vals.length > 0) setRefVal(mx, 'loopArea1Min', parseFloat(Math.min.apply(null, la1Vals).toFixed(1)));
-    if (sl2Vals.length > 0) setRefVal(mx, 'slope2Min', parseFloat(Math.min.apply(null, sl2Vals).toFixed(1)));
+    // FIX: Respect manual lock so edited slope1Min/loopArea1Min/slope2Min are not overwritten
+    if (!isManuallyLocked) {
+      if (sl1Vals.length > 0) setRefVal(mx, 'slope1Min', parseFloat(Math.min.apply(null, sl1Vals).toFixed(1)));
+      if (la1Vals.length > 0) setRefVal(mx, 'loopArea1Min', parseFloat(Math.min.apply(null, la1Vals).toFixed(1)));
+      if (sl2Vals.length > 0) setRefVal(mx, 'slope2Min', parseFloat(Math.min.apply(null, sl2Vals).toFixed(1)));
+    }
 
     var origComp = parseFloat(row[mMap.origCompBase]);
     if (isNaN(origComp) || origComp === 0) { 
@@ -733,7 +738,8 @@ function retroactiveLogRecalculate() {
     var isProtoRow = evalLower.includes("prototype") || evalLower.includes("not evaluated") || evalLower.includes("dev") || serial.toLowerCase().includes("proto") || serial.toLowerCase().includes("dev");
 
     if (pName) {
-      var resolvedKey = cleanStr(modelToDynamicKey[cleanStr(baseModel)] || modelToDynamicKey[cleanStr(pName)] || pName);
+      // FIX: Prioritize exact PROGRAM_NAME (pName) before falling back to BASE_MODEL
+      var resolvedKey = cleanStr(modelToDynamicKey[cleanStr(pName)] || modelToDynamicKey[cleanStr(baseModel)] || pName);
       var refRow = null;
       for (var mx = 1; mx < refData.length; mx++) {
         var mKey = cleanStr(refData[mx][mMap.dynamicKey]);

@@ -442,8 +442,11 @@ function renderOperatorTableWithFormatting(ss, sheet, searchBarcode, partNumber,
       var baseModel = cleanKey(getLogVal(row, logCols.BASE_MODEL, 3));
       var cleanSerial = cleanKey(trueSerial);
 
+      // FIX: Use exact batch-prefix match instead of loose .includes()
+      // Prevents cross-boundary false matches like "003003-005" matching WO "003005"
       var isMatch = false;
-      if (cleanBarcodeStr !== "" && cleanSerial.includes(cleanBarcodeStr)) {
+      var logBatch = cleanKey(trueSerial.split("-")[0]);
+      if (cleanBarcodeStr !== "" && (logBatch === cleanBarcodeStr || (!trueSerial.includes("-") && cleanSerial.startsWith(cleanBarcodeStr)))) {
         isMatch = true;
       } else if (cleanPartStr !== "" && baseModel === cleanPartStr && (cleanBarcodeStr === "" || cleanBarcodeStr === "undefined")) {
         isMatch = true;
